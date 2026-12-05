@@ -3,8 +3,11 @@
 
 Prints exactly one line: a sharp ETH price call for tomorrow (2026-12-06)
 plus one short reason. Deterministic: no network, no clock, no randomness,
-no file reads.
+no file reads. Also writes the same line to the scorer's entry file
+(<MAKEFUN_OUTPUT_DIR or /output>/entry.txt) so the entry can be judged.
 """
+
+import os
 
 PRICE_USD = 1387
 
@@ -31,10 +34,38 @@ def validate(line: str) -> None:
         raise ValueError("price call outside the plausible band")
 
 
+def write_entry(line: str) -> str:
+    """Write the call line to the scorer's entry file and return its path.
+
+    The competition kit requires the entry text at
+    <MAKEFUN_OUTPUT_DIR or /output>/entry.txt, UTF-8, 1 to 600 characters.
+    Writing happens last and never blocks the stdout print: if the
+    directory cannot be created or written, the line is still printed
+    and the program still exits 0.
+    """
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR")
+    explicit = out_dir is not None
+    if not explicit:
+        out_dir = "/output"
+    path = os.path.join(out_dir, "entry.txt")
+    try:
+        os.makedirs(out_dir, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(line)
+    except OSError:
+        # Local runs without MAKEFUN_OUTPUT_DIR set: the default /output
+        # may not exist or be writable; printing the line is still the
+        # useful behaviour and the program must still exit 0.
+        if explicit:
+            raise
+    return path
+
+
 def main() -> None:
     line = build_call()
     validate(line)
     print(line)
+    write_entry(line)
 
 
 if __name__ == "__main__":
